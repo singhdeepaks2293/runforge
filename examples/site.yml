@@ -1,0 +1,32 @@
+---
+# Example Ansible playbook for a RunForge "ansible" template.
+# Upload this file (and inventory.ini) into a project, create a template:
+#   type: ansible, playbook: site.yml, inventory: inventory.ini
+# Test with check mode first. Ansible execution is Implemented-untested
+# in v0.1 (binary absent in build env, present in the Docker image).
+- name: Example — basic host setup
+  hosts: webservers
+  become: true
+  vars:
+    app_env: "{{ env | default('dev') }}"
+    packages:
+      - curl
+      - vim
+  tasks:
+    - name: Show where we are
+      ansible.builtin.debug:
+        msg: "host={{ inventory_hostname }} env={{ app_env }}"
+
+    - name: Install base packages (Debian/Ubuntu)
+      ansible.builtin.apt:
+        name: "{{ packages }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      when: ansible_os_family == "Debian"
+
+    - name: Ensure a marker file exists
+      ansible.builtin.copy:
+        dest: /tmp/runforge-example.txt
+        content: "managed by RunForge example, env={{ app_env }}\n"
+        mode: "0644"

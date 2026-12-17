@@ -1,0 +1,49 @@
+# RunForge v0.1 — systemd unit.
+# Install:
+#   sudo useradd --system --home /var/lib/runforge --shell /usr/sbin/nologin runforge
+#   sudo install -m 0755 runforge /usr/local/bin/runforge
+#   sudo install -d -o runforge -g runforge /var/lib/runforge
+#   sudo install -d -m 0750 /etc/runforge
+#   # /etc/runforge/runforge.env  (chmod 0600, owned by root):
+#   #   RUNFORGE_ADMIN_USER=admin
+#   #   RUNFORGE_ADMIN_PASSWORD=change-me
+#   #   RUNFORGE_MASTER_KEY=long-random-secret   # lose it = lose keystore
+#   #   RUNFORGE_SEED_DEMO=0
+#   #   # RUNFORGE_UI=off                       # API-only mode
+#   sudo cp systemd/runforge.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now runforge
+#   curl http://127.0.0.1:8080/healthz
+# Data envelope: /var/lib/runforge (local disk only — never NFS for SQLite).
+# Put HTTPS in front (reverse proxy) before exposing beyond localhost/LAN.
+[Unit]
+Description=RunForge automation server
+Documentation=https://example.invalid/runforge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=runforge
+Group=runforge
+EnvironmentFile=-/etc/runforge/runforge.env
+ExecStart=/usr/local/bin/runforge serve --bind 0.0.0.0 --port 8080 --data-dir /var/lib/runforge
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+KillSignal=SIGTERM
+
+# Hardening (local execution still runs jobs as this user — that is the
+# product; keep the user unprivileged and prefer runners for production).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/runforge
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=false
+
+[Install]
+WantedBy=multi-user.target

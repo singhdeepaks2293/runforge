@@ -1,0 +1,29 @@
+{
+  "description": "Example steps template: ordered steps, each with its own env/timeout. Resume continues from the first incomplete step. POST to /api/templates (adjust project_id). Verify field names against /api/openapi.json.",
+  "name": "hello-steps",
+  "project_id": 1,
+  "requires_approval": false,
+  "runner_tags": [],
+  "steps": [
+    {
+      "name": "prepare",
+      "script": "mkdir -p /tmp/runforge-example && echo prepared",
+      "timeout_seconds": 60
+    },
+    {
+      "environment": {
+        "APP_ENV": "dev"
+      },
+      "name": "work",
+      "script": "echo \"working in $APP_ENV\"; date > /tmp/runforge-example/result.txt; cat /tmp/runforge-example/result.txt",
+      "timeout_seconds": 300
+    },
+    {
+      "name": "verify",
+      "script": "test -s /tmp/runforge-example/result.txt && echo OK",
+      "timeout_seconds": 60
+    }
+  ],
+  "timeout_seconds": 900,
+  "type": "steps"
+}

@@ -1,0 +1,125 @@
+# RunForge v0.1 on Kubernetes.
+#   1. Edit the Secret below (admin password + master key) — or better,
+#      create it out-of-band: kubectl -n runforge create secret generic ...
+#   2. kubectl apply -f k8s/runforge.yaml
+# replicas MUST stay 1: one server process owns the SQLite data envelope
+# (single writer, no NFS, no multi-writer HA in v0.1). Scale with runners.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: runforge
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: runforge-secrets
+  namespace: runforge
+type: Opaque
+stringData:
+  # First-boot bootstrap only. Change before first apply.
+  RUNFORGE_ADMIN_USER: "admin"
+  RUNFORGE_ADMIN_PASSWORD: "change-me-before-first-start"
+  # Encrypts the keystore. Lose it = lose stored secrets.
+  RUNFORGE_MASTER_KEY: "change-me-long-random-secret"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: runforge-data
+  namespace: runforge
+spec:
+  accessModes: ["ReadWriteOnce"]   # local/block storage; never NFS for SQLite
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: runforge
+  namespace: runforge
+  labels: { app: runforge }
+spec:
+  replicas: 1                      # single writer — do not scale up
+  strategy:
+    type: Recreate                 # never two writers on the envelope
+  selector:
+    matchLabels: { app: runforge }
+  template:
+    metadata:
+      labels: { app: runforge }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: runforge
+          image: runforge:0.1      # build/push your image, or use a registry tag
+          imagePullPolicy: IfNotPresent
+          args: ["serve", "--bind", "0.0.0.0", "--port", "8080", "--data-dir", "/data"]
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - secretRef: { name: runforge-secrets }
+          env:
+            - name: RUNFORGE_SEED_DEMO
+              value: "0"
+            # API-only: uncomment
+            # - name: RUNFORGE_UI
+            #   value: "off"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          resources:
+            requests: { cpu: "250m", memory: "256Mi" }
+            limits: { cpu: "2", memory: "2Gi" }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: runforge-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: runforge
+  namespace: runforge
+spec:
+  selector: { app: runforge }
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+# --- Optional Ingress (uncomment, set host + TLS) ---------------------------
+# Terminate HTTPS here; runner/API tokens are bearer credentials.
+# apiVersion: networking.k8s.io/v1
+# kind: Ingress
+# metadata:
+#   name: runforge
+#   namespace: runforge
+# spec:
+#   ingressClassName: nginx
+#   tls:
+#     - hosts: ["runforge.example.com"]
+#       secretName: runforge-tls
+#   rules:
+#     - host: runforge.example.com
+#       http:
+#         paths:
+#           - path: /
+#             pathType: Prefix
+#             backend:
+#               service:
+#                 name: runforge
+#                 port: { number: 8080 }

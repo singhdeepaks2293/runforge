@@ -1,0 +1,43 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock.orig
+
+# RunForge runtime data (envelope: SQLite DB + project files + logs)
+runforge-data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Secrets / local config — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+id_rsa*
+id_ed25519*
+credentials*
+*secret*
+!examples/*
+
+# Backups / artifacts
+*.tgz
+*.tar.gz
+*.zip
+backups/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+
+# Terraform local state (RunForge is the backend; don't commit state)
+*.tfstate
+*.tfstate.*
+.terraform/

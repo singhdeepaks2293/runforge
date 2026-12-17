@@ -1,0 +1,61 @@
+# RunForge v0.1 — docker compose up -d  ->  http://localhost:8080
+# Optional runner:  docker compose --profile runner up -d
+#   (create the runner in the UI first, put its token in RUNNER_TOKEN)
+# Set real values in a .env file next to this file. Never commit .env.
+services:
+  runforge:
+    build:
+      context: .
+      args:
+        # Set to "1" to include the terraform CLI in the image.
+        INSTALL_TERRAFORM: "${INSTALL_TERRAFORM:-0}"
+    image: runforge:0.1
+    container_name: runforge
+    restart: unless-stopped
+    ports:
+      - "${RUNFORGE_PORT:-8080}:8080"
+    environment:
+      # First-boot bootstrap only (empty DB). Change admin/admin immediately
+      # if you leave these unset.
+      RUNFORGE_ADMIN_USER: "${RUNFORGE_ADMIN_USER:-admin}"
+      RUNFORGE_ADMIN_PASSWORD: "${RUNFORGE_ADMIN_PASSWORD:-admin}"
+      # Encrypts the keystore. Lose it = lose stored secrets. Set a long
+      # random value before storing real secrets; keep it in a password mgr.
+      RUNFORGE_MASTER_KEY: "${RUNFORGE_MASTER_KEY:-}"
+      # Demo data on first boot (dev only): RUNFORGE_SEED_DEMO=1
+      RUNFORGE_SEED_DEMO: "${RUNFORGE_SEED_DEMO:-0}"
+      # API-only mode: RUNFORGE_UI=off
+      RUNFORGE_UI: "${RUNFORGE_UI:-on}"
+    volumes:
+      # Data envelope: SQLite DB + project files + logs. Local volume only —
+      # never NFS. Backup = back up this volume + the master key.
+      - runforge-data:/data
+    # WARNING: mounting /var/run/docker.sock for the Docker executor gives
+    # anyone who can run a job effective root on the host. Dedicated,
+    # disposable hosts only. Left commented out on purpose.
+    # volumes:
+    #   - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  runner:
+    profiles: ["runner"]
+    image: runforge:0.1
+    container_name: runforge-runner
+    restart: unless-stopped
+    depends_on:
+      - runforge
+    environment:
+      RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
+    # Token comes from UI: Runners -> New runner. Treat it like a password.
+    command: >
+      runner --server http://runforge:8080
+      --token ${RUNNER_TOKEN:-changeme}
+      --name compose-runner --tags linux,docker
+
+volumes:
+  runforge-data:

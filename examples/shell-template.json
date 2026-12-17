@@ -1,0 +1,13 @@
+{
+  "description": "Example shell template. POST to /api/templates (adjust project_id), then POST /api/templates/{id}/run. Verify field names against /api/openapi.json.",
+  "environment": {
+    "APP_ENV": "dev"
+  },
+  "name": "hello-shell",
+  "project_id": 1,
+  "requires_approval": false,
+  "runner_tags": [],
+  "script": "echo \"hello from RunForge\"; hostname; date; echo \"env=$APP_ENV\"",
+  "timeout_seconds": 300,
+  "type": "shell"
+}

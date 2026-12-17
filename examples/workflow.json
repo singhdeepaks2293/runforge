@@ -1,0 +1,39 @@
+{
+  "description": "Example workflow: run template 2, require approval, then run templates 3 and 4 in parallel. Replace template_id values with real ids from /api/templates. POST to /api/templates (adjust project_id) or the workflow endpoint in /api/openapi.json.",
+  "name": "hello-workflow",
+  "nodes": [
+    {
+      "depends_on": [],
+      "id": "build",
+      "template_id": 2
+    },
+    {
+      "approver_roles": [
+        "admin",
+        "operator"
+      ],
+      "depends_on": [
+        "build"
+      ],
+      "id": "approve-deploy",
+      "type": "approval"
+    },
+    {
+      "depends_on": [
+        "approve-deploy"
+      ],
+      "id": "deploy-a",
+      "template_id": 3
+    },
+    {
+      "depends_on": [
+        "approve-deploy"
+      ],
+      "id": "deploy-b",
+      "template_id": 4
+    }
+  ],
+  "project_id": 1,
+  "timeout_seconds": 3600,
+  "type": "workflow"
+}
